@@ -1,0 +1,593 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function authEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidEmail(val) {
+      return val is string && val.size() >= 3 && val.size() <= 120;
+    }
+
+    function isValidUidList(list) {
+      return list is list &&
+        list.size() <= 25 &&
+        (list.size() == 0 || (list[0] is string && list[0].size() >= 1 && list[0].size() <= 128));
+    }
+
+    function isValidCoord(lat, lng, acc) {
+      return lat is number && lat >= -90 && lat <= 90 &&
+        lng is number && lng >= -180 && lng <= 180 &&
+        acc is number && acc >= 0 && acc <= 100000;
+    }
+
+    function hasActiveRelationship(uid1, uid2) {
+      return exists(/databases/$(database)/documents/sharingGrants/$(uid1 + '_' + uid2)) ||
+        exists(/databases/$(database)/documents/sharingGrants/$(uid2 + '_' + uid1));
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'fullName', 'email', 'phone', 'role', 'photoUrl',
+          'accessibilityMode', 'isSharingLocation', 'retentionDays',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'fullName', 'email', 'phone', 'role', 'photoUrl',
+          'accessibilityMode', 'isSharingLocation', 'retentionDays',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        isNonEmptyString(data.fullName, 80) &&
+        isValidEmail(data.email) &&
+        isBoundedString(data.phone, 30) &&
+        data.role in ['member', 'admin'] &&
+        isBoundedString(data.photoUrl, 500) &&
+        data.accessibilityMode is bool &&
+        data.isSharingLocation is bool &&
+        data.retentionDays in [7, 14, 30] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFamilyInvitation(data) {
+      return data.keys().hasAll([
+          'fromUid', 'fromName', 'fromEmail', 'fromPhone', 'fromPhotoUrl',
+          'toEmail', 'toUid', 'toName', 'relationship', 'requestedRole',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fromUid', 'fromName', 'fromEmail', 'fromPhone', 'fromPhotoUrl',
+          'toEmail', 'toUid', 'toName', 'relationship', 'requestedRole',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.fromUid) &&
+        isNonEmptyString(data.fromName, 80) &&
+        isValidEmail(data.fromEmail) &&
+        isBoundedString(data.fromPhone, 30) &&
+        isBoundedString(data.fromPhotoUrl, 500) &&
+        isValidEmail(data.toEmail) &&
+        isBoundedString(data.toUid, 128) &&
+        isBoundedString(data.toName, 80) &&
+        isNonEmptyString(data.relationship, 50) &&
+        data.requestedRole in ['member', 'admin'] &&
+        data.status in ['pending', 'accepted', 'rejected', 'cancelled'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSharingGrant(data) {
+      return data.keys().hasAll([
+          'invitationId', 'sharerUid', 'viewerUid', 'sharerName', 'viewerName',
+          'sharerEmail', 'viewerEmail', 'sharerPhone', 'viewerPhone',
+          'sharerPhotoUrl', 'viewerPhotoUrl', 'relationship',
+          'canViewLocation', 'canReceiveSos', 'sharerSharingActive',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'invitationId', 'sharerUid', 'viewerUid', 'sharerName', 'viewerName',
+          'sharerEmail', 'viewerEmail', 'sharerPhone', 'viewerPhone',
+          'sharerPhotoUrl', 'viewerPhotoUrl', 'relationship',
+          'canViewLocation', 'canReceiveSos', 'sharerSharingActive',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.invitationId) &&
+        isValidId(data.sharerUid) &&
+        isValidId(data.viewerUid) &&
+        data.sharerUid != data.viewerUid &&
+        isNonEmptyString(data.sharerName, 80) &&
+        isNonEmptyString(data.viewerName, 80) &&
+        isValidEmail(data.sharerEmail) &&
+        isValidEmail(data.viewerEmail) &&
+        isBoundedString(data.sharerPhone, 30) &&
+        isBoundedString(data.viewerPhone, 30) &&
+        isBoundedString(data.sharerPhotoUrl, 500) &&
+        isBoundedString(data.viewerPhotoUrl, 500) &&
+        isNonEmptyString(data.relationship, 50) &&
+        data.canViewLocation is bool &&
+        data.canReceiveSos is bool &&
+        data.sharerSharingActive is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLiveLocation(data) {
+      return data.keys().hasAll([
+          'userId', 'userName', 'photoUrl', 'isSharing', 'hasCoordinates',
+          'latitude', 'longitude', 'accuracy', 'addressLabel',
+          'authorizedViewerUids', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'userName', 'photoUrl', 'isSharing', 'hasCoordinates',
+          'latitude', 'longitude', 'accuracy', 'addressLabel',
+          'authorizedViewerUids', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        isNonEmptyString(data.userName, 80) &&
+        isBoundedString(data.photoUrl, 500) &&
+        data.isSharing is bool &&
+        data.hasCoordinates is bool &&
+        isValidCoord(data.latitude, data.longitude, data.accuracy) &&
+        isBoundedString(data.addressLabel, 200) &&
+        isValidUidList(data.authorizedViewerUids) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLocationHistoryEntry(data) {
+      return data.keys().hasAll([
+          'userId', 'userName', 'latitude', 'longitude', 'accuracy',
+          'addressLabel', 'source', 'authorizedViewerUids', 'recordedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'userName', 'latitude', 'longitude', 'accuracy',
+          'addressLabel', 'source', 'authorizedViewerUids', 'recordedAt', 'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        isNonEmptyString(data.userName, 80) &&
+        isValidCoord(data.latitude, data.longitude, data.accuracy) &&
+        isBoundedString(data.addressLabel, 200) &&
+        data.source in ['live_update', 'manual_checkin', 'sos_alert'] &&
+        isValidUidList(data.authorizedViewerUids) &&
+        data.recordedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEmergencyAlert(data) {
+      return data.keys().hasAll([
+          'senderUid', 'senderName', 'senderPhone', 'messageType', 'messageText',
+          'hasLocation', 'latitude', 'longitude', 'accuracy', 'recipientUids',
+          'status', 'acknowledgedByUid', 'acknowledgedByName',
+          'resolvedByUid', 'resolvedByName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'senderUid', 'senderName', 'senderPhone', 'messageType', 'messageText',
+          'hasLocation', 'latitude', 'longitude', 'accuracy', 'recipientUids',
+          'status', 'acknowledgedByUid', 'acknowledgedByName',
+          'resolvedByUid', 'resolvedByName', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.senderUid) &&
+        isNonEmptyString(data.senderName, 80) &&
+        isBoundedString(data.senderPhone, 30) &&
+        data.messageType in ['SOS_GENERAL', 'NEED_HELP', 'I_AM_LOST', 'MEDICAL', 'PLEASE_CALL', 'COME_HELP'] &&
+        isNonEmptyString(data.messageText, 240) &&
+        data.hasLocation is bool &&
+        isValidCoord(data.latitude, data.longitude, data.accuracy) &&
+        isValidUidList(data.recipientUids) &&
+        data.status in ['sos_sent', 'alert_received', 'acknowledged', 'resolved', 'cancelled'] &&
+        isBoundedString(data.acknowledgedByUid, 128) &&
+        isBoundedString(data.acknowledgedByName, 80) &&
+        isBoundedString(data.resolvedByUid, 128) &&
+        isBoundedString(data.resolvedByName, 80) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'recipientUid', 'senderUid', 'senderName', 'type', 'title',
+          'body', 'relatedId', 'isRead', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'recipientUid', 'senderUid', 'senderName', 'type', 'title',
+          'body', 'relatedId', 'isRead', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.recipientUid) &&
+        isValidId(data.senderUid) &&
+        isNonEmptyString(data.senderName, 80) &&
+        data.type in [
+          'invitation_accepted', 'sharing_enabled', 'sharing_disabled',
+          'sos_received', 'sos_acknowledged', 'sos_resolved', 'sos_cancelled'
+        ] &&
+        isNonEmptyString(data.title, 120) &&
+        isNonEmptyString(data.body, 300) &&
+        isBoundedString(data.relatedId, 128) &&
+        data.isRead is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. /users/{userId} — Strict Owner-Only PII Isolation
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().isSharingLocation == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'phone', 'role', 'photoUrl',
+          'accessibilityMode', 'isSharingLocation', 'retentionDays', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. /familyInvitations/{invitationId} — Consent-Based Invitations
+    // -------------------------------------------------------------------------
+    match /familyInvitations/{invitationId} {
+      allow get: if isVerified() &&
+        isValidId(invitationId) &&
+        (existing().fromUid == request.auth.uid || existing().toEmail == authEmailLower());
+
+      allow list: if isVerified() &&
+        (existing().fromUid == request.auth.uid || existing().toEmail == authEmailLower());
+
+      allow create: if isVerified() &&
+        isValidId(invitationId) &&
+        isValidFamilyInvitation(incoming()) &&
+        incoming().fromUid == request.auth.uid &&
+        incoming().fromEmail == authEmailLower() &&
+        incoming().toEmail != authEmailLower() &&
+        incoming().toUid == '' &&
+        incoming().toName == '' &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(invitationId) &&
+        isValidFamilyInvitation(incoming()) &&
+        existing().status == 'pending' &&
+        incoming().fromUid == existing().fromUid &&
+        incoming().fromEmail == existing().fromEmail &&
+        incoming().toEmail == existing().toEmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action 1: Invitee accepts invitation
+          (
+            existing().toEmail == authEmailLower() &&
+            incoming().status == 'accepted' &&
+            incoming().toUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'toUid', 'toName', 'updatedAt'])
+          ) ||
+          // Action 2: Invitee rejects invitation
+          (
+            existing().toEmail == authEmailLower() &&
+            incoming().status == 'rejected' &&
+            incoming().toUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'toUid', 'toName', 'updatedAt'])
+          ) ||
+          // Action 3: Sender cancels pending invitation
+          (
+            existing().fromUid == request.auth.uid &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerified() &&
+        isValidId(invitationId) &&
+        existing().fromUid == request.auth.uid &&
+        existing().status != 'accepted';
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. /sharingGrants/{grantId} — Directional Consent Permissions
+    // -------------------------------------------------------------------------
+    match /sharingGrants/{grantId} {
+      allow get: if isVerified() &&
+        isValidId(grantId) &&
+        (existing().sharerUid == request.auth.uid || existing().viewerUid == request.auth.uid);
+
+      allow list: if isVerified() &&
+        (existing().sharerUid == request.auth.uid || existing().viewerUid == request.auth.uid);
+
+      allow create: if isVerified() &&
+        isValidId(grantId) &&
+        isValidSharingGrant(incoming()) &&
+        grantId == incoming().sharerUid + '_' + incoming().viewerUid &&
+        incoming().canViewLocation == false &&
+        incoming().sharerSharingActive == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/familyInvitations/$(incoming().invitationId)) &&
+        getAfter(/databases/$(database)/documents/familyInvitations/$(incoming().invitationId)).data.status == 'accepted' &&
+        getAfter(/databases/$(database)/documents/familyInvitations/$(incoming().invitationId)).data.toUid == request.auth.uid && (
+          (
+            incoming().sharerUid == getAfter(/databases/$(database)/documents/familyInvitations/$(incoming().invitationId)).data.fromUid &&
+            incoming().viewerUid == request.auth.uid
+          ) ||
+          (
+            incoming().sharerUid == request.auth.uid &&
+            incoming().viewerUid == getAfter(/databases/$(database)/documents/familyInvitations/$(incoming().invitationId)).data.fromUid
+          )
+        );
+
+      allow update: if isVerified() &&
+        isValidId(grantId) &&
+        isValidSharingGrant(incoming()) &&
+        incoming().invitationId == existing().invitationId &&
+        incoming().sharerUid == existing().sharerUid &&
+        incoming().viewerUid == existing().viewerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action 1: Sharer alone controls their own location sharing & SOS permissions
+          (
+            existing().sharerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'canViewLocation', 'canReceiveSos', 'sharerSharingActive',
+              'relationship', 'sharerName', 'sharerPhone', 'sharerPhotoUrl', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Viewer may only sync their own display profile fields (never consent flags)
+          (
+            existing().viewerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'viewerName', 'viewerPhone', 'viewerPhotoUrl', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerified() &&
+        isValidId(grantId) &&
+        (existing().sharerUid == request.auth.uid || existing().viewerUid == request.auth.uid);
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. /liveLocations/{userId} — Live / Last Known Location (Owner-Written)
+    // -------------------------------------------------------------------------
+    match /liveLocations/{userId} {
+      allow get: if isVerified() &&
+        isValidId(userId) &&
+        (request.auth.uid == userId || (resource != null && request.auth.uid in existing().authorizedViewerUids));
+
+      allow list: if isVerified() &&
+        (existing().userId == request.auth.uid || request.auth.uid in existing().authorizedViewerUids);
+
+      allow create: if isVerified() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidLiveLocation(incoming()) &&
+        incoming().userId == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidLiveLocation(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'userName', 'photoUrl', 'isSharing', 'hasCoordinates',
+          'latitude', 'longitude', 'accuracy', 'addressLabel',
+          'authorizedViewerUids', 'updatedAt'
+        ]);
+
+      allow delete: if isVerified() && isOwner(userId) && isValidId(userId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. /locationHistory/{entryId} — User-Owned Deletable History
+    // -------------------------------------------------------------------------
+    match /locationHistory/{entryId} {
+      allow get: if isVerified() &&
+        isValidId(entryId) &&
+        (existing().userId == request.auth.uid || request.auth.uid in existing().authorizedViewerUids);
+
+      allow list: if isVerified() &&
+        (existing().userId == request.auth.uid || request.auth.uid in existing().authorizedViewerUids);
+
+      allow create: if isVerified() &&
+        isValidId(entryId) &&
+        isValidLocationHistoryEntry(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().recordedAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(entryId) &&
+        isValidLocationHistoryEntry(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().recordedAt == existing().recordedAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['authorizedViewerUids', 'updatedAt']);
+
+      allow delete: if isVerified() &&
+        isValidId(entryId) &&
+        existing().userId == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. /emergencyAlerts/{alertId} — SOS Emergency Workflow
+    // -------------------------------------------------------------------------
+    match /emergencyAlerts/{alertId} {
+      allow get: if isVerified() &&
+        isValidId(alertId) &&
+        (existing().senderUid == request.auth.uid || request.auth.uid in existing().recipientUids);
+
+      allow list: if isVerified() &&
+        (existing().senderUid == request.auth.uid || request.auth.uid in existing().recipientUids);
+
+      allow create: if isVerified() &&
+        isValidId(alertId) &&
+        isValidEmergencyAlert(incoming()) &&
+        incoming().senderUid == request.auth.uid &&
+        incoming().status == 'sos_sent' &&
+        incoming().acknowledgedByUid == '' &&
+        incoming().acknowledgedByName == '' &&
+        incoming().resolvedByUid == '' &&
+        incoming().resolvedByName == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(alertId) &&
+        isValidEmergencyAlert(incoming()) &&
+        existing().status in ['sos_sent', 'alert_received', 'acknowledged'] &&
+        incoming().senderUid == existing().senderUid &&
+        incoming().senderName == existing().senderName &&
+        incoming().messageType == existing().messageType &&
+        incoming().messageText == existing().messageText &&
+        incoming().hasLocation == existing().hasLocation &&
+        incoming().latitude == existing().latitude &&
+        incoming().longitude == existing().longitude &&
+        incoming().recipientUids == existing().recipientUids &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action 1: Sender cancels accidental alert
+          (
+            existing().senderUid == request.auth.uid &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          // Action 2: Authorized recipient marks alert as received
+          (
+            request.auth.uid in existing().recipientUids &&
+            existing().status == 'sos_sent' &&
+            incoming().status == 'alert_received' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          // Action 3: Authorized recipient acknowledges assistance
+          (
+            request.auth.uid in existing().recipientUids &&
+            existing().status in ['sos_sent', 'alert_received'] &&
+            incoming().status == 'acknowledged' &&
+            incoming().acknowledgedByUid == request.auth.uid &&
+            isNonEmptyString(incoming().acknowledgedByName, 80) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'acknowledgedByUid', 'acknowledgedByName', 'updatedAt'
+            ])
+          ) ||
+          // Action 4: Sender or authorized recipient resolves alert
+          (
+            (existing().senderUid == request.auth.uid || request.auth.uid in existing().recipientUids) &&
+            incoming().status == 'resolved' &&
+            incoming().resolvedByUid == request.auth.uid &&
+            isNonEmptyString(incoming().resolvedByName, 80) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'resolvedByUid', 'resolvedByName', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. /notifications/{notificationId} — Scoped Safety Notifications
+    // -------------------------------------------------------------------------
+    match /notifications/{notificationId} {
+      allow get: if isVerified() &&
+        isValidId(notificationId) &&
+        existing().recipientUid == request.auth.uid;
+
+      allow list: if isVerified() &&
+        existing().recipientUid == request.auth.uid;
+
+      allow create: if isVerified() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        incoming().senderUid == request.auth.uid &&
+        incoming().recipientUid != request.auth.uid &&
+        incoming().isRead == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        hasActiveRelationship(request.auth.uid, incoming().recipientUid);
+
+      allow update: if isVerified() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        existing().recipientUid == request.auth.uid &&
+        incoming().recipientUid == existing().recipientUid &&
+        incoming().senderUid == existing().senderUid &&
+        incoming().type == existing().type &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'updatedAt']);
+
+      allow delete: if isVerified() &&
+        isValidId(notificationId) &&
+        existing().recipientUid == request.auth.uid;
+    }
+  }
+}

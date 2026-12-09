@@ -1,0 +1,6 @@
+{
+  "name": "Family Safety",
+  "description": "Consent-based live location sharing and accessible emergency SOS assistance platform for families.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

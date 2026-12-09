@@ -1,0 +1,577 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile, role preference, consent sharing state, and accessibility settings.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "role": {
+          "type": "string",
+          "enum": ["member", "admin"]
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "accessibilityMode": {
+          "type": "boolean"
+        },
+        "isSharingLocation": {
+          "type": "boolean"
+        },
+        "retentionDays": {
+          "type": "number",
+          "enum": [7, 14, 30]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "email",
+        "phone",
+        "role",
+        "photoUrl",
+        "accessibilityMode",
+        "isSharingLocation",
+        "retentionDays",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FamilyInvitation": {
+      "title": "FamilyInvitation",
+      "description": "Consent-based family connection invitation sent by email.",
+      "type": "object",
+      "properties": {
+        "fromUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "fromEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "fromPhone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "fromPhotoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "toEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "toUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "toName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "relationship": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "requestedRole": {
+          "type": "string",
+          "enum": ["member", "admin"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "rejected", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fromUid",
+        "fromName",
+        "fromEmail",
+        "fromPhone",
+        "fromPhotoUrl",
+        "toEmail",
+        "toUid",
+        "toName",
+        "relationship",
+        "requestedRole",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SharingGrant": {
+      "title": "SharingGrant",
+      "description": "Directional consent permission controlling whether viewerUid may view sharerUid location or receive SOS alerts.",
+      "type": "object",
+      "properties": {
+        "invitationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sharerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "viewerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sharerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "viewerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "sharerEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "viewerEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "sharerPhone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "viewerPhone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "sharerPhotoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "viewerPhotoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "relationship": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "canViewLocation": {
+          "type": "boolean"
+        },
+        "canReceiveSos": {
+          "type": "boolean"
+        },
+        "sharerSharingActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "invitationId",
+        "sharerUid",
+        "viewerUid",
+        "sharerName",
+        "viewerName",
+        "sharerEmail",
+        "viewerEmail",
+        "sharerPhone",
+        "viewerPhone",
+        "sharerPhotoUrl",
+        "viewerPhotoUrl",
+        "relationship",
+        "canViewLocation",
+        "canReceiveSos",
+        "sharerSharingActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LiveLocation": {
+      "title": "LiveLocation",
+      "description": "Latest explicitly shared or last-known location for a user, visible only to authorizedViewerUids.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "isSharing": {
+          "type": "boolean"
+        },
+        "hasCoordinates": {
+          "type": "boolean"
+        },
+        "latitude": {
+          "type": "number"
+        },
+        "longitude": {
+          "type": "number"
+        },
+        "accuracy": {
+          "type": "number"
+        },
+        "addressLabel": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "authorizedViewerUids": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "userName",
+        "photoUrl",
+        "isSharing",
+        "hasCoordinates",
+        "latitude",
+        "longitude",
+        "accuracy",
+        "addressLabel",
+        "authorizedViewerUids",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LocationHistoryEntry": {
+      "title": "LocationHistoryEntry",
+      "description": "Authorized location update history entry that the owner may inspect or delete at any time.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "latitude": {
+          "type": "number"
+        },
+        "longitude": {
+          "type": "number"
+        },
+        "accuracy": {
+          "type": "number"
+        },
+        "addressLabel": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "source": {
+          "type": "string",
+          "enum": ["live_update", "manual_checkin", "sos_alert"]
+        },
+        "authorizedViewerUids": {
+          "type": "array"
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "userName",
+        "latitude",
+        "longitude",
+        "accuracy",
+        "addressLabel",
+        "source",
+        "authorizedViewerUids",
+        "recordedAt",
+        "updatedAt"
+      ]
+    },
+    "EmergencyAlert": {
+      "title": "EmergencyAlert",
+      "description": "Emergency SOS alert sent by a user to authorized emergency contacts with optional coordinates and status workflow.",
+      "type": "object",
+      "properties": {
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "senderPhone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "messageType": {
+          "type": "string",
+          "enum": ["SOS_GENERAL", "NEED_HELP", "I_AM_LOST", "MEDICAL", "PLEASE_CALL", "COME_HELP"]
+        },
+        "messageText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "hasLocation": {
+          "type": "boolean"
+        },
+        "latitude": {
+          "type": "number"
+        },
+        "longitude": {
+          "type": "number"
+        },
+        "accuracy": {
+          "type": "number"
+        },
+        "recipientUids": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["sos_sent", "alert_received", "acknowledged", "resolved", "cancelled"]
+        },
+        "acknowledgedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "acknowledgedByName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "resolvedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "resolvedByName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "senderUid",
+        "senderName",
+        "senderPhone",
+        "messageType",
+        "messageText",
+        "hasLocation",
+        "latitude",
+        "longitude",
+        "accuracy",
+        "recipientUids",
+        "status",
+        "acknowledgedByUid",
+        "acknowledgedByName",
+        "resolvedByUid",
+        "resolvedByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "In-app safety notification for sharing status changes, invitations, and SOS lifecycle events.",
+      "type": "object",
+      "properties": {
+        "recipientUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "invitation_accepted",
+            "sharing_enabled",
+            "sharing_disabled",
+            "sos_received",
+            "sos_acknowledged",
+            "sos_resolved",
+            "sos_cancelled"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "relatedId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "recipientUid",
+        "senderUid",
+        "senderName",
+        "type",
+        "title",
+        "body",
+        "relatedId",
+        "isRead",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles isolated strictly to owner."
+    },
+    "/familyInvitations/{invitationId}": {
+      "schema": { "$ref": "#/entities/FamilyInvitation" },
+      "description": "Family connection invitations between sender and invited email."
+    },
+    "/sharingGrants/{grantId}": {
+      "schema": { "$ref": "#/entities/SharingGrant" },
+      "description": "Directional consent permissions controlling location visibility and SOS notification routing."
+    },
+    "/liveLocations/{userId}": {
+      "schema": { "$ref": "#/entities/LiveLocation" },
+      "description": "Current or last-known location document readable only by owner and authorized viewers."
+    },
+    "/locationHistory/{entryId}": {
+      "schema": { "$ref": "#/entities/LocationHistoryEntry" },
+      "description": "Consent-based location update history owned and deletable by the sharer."
+    },
+    "/emergencyAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/EmergencyAlert" },
+      "description": "Emergency SOS alerts visible only to sender and authorized emergency contacts."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Real-time notifications scoped strictly to recipientUid."
+    }
+  }
+}
